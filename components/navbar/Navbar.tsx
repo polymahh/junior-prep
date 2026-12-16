@@ -13,7 +13,8 @@ function Navbar() {
     if (params.id) {
         page = "teams"
     }
-    const Icon = Icons[page as keyof typeof Icons]
+    // pages without a matching icon (e.g. new routes) would otherwise crash the navbar
+    const Icon = Icons[page as keyof typeof Icons] ?? Icons.dashboard
 
     return (
         <div className="flex w-full items-center justify-center md:justify-start gap-2 border-b  p-4 md:px-8  z-30">

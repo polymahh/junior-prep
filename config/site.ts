@@ -27,31 +27,42 @@ export const siteConfig = {
         dashboard: "/dashboard",
     },
 
+    // `language` matches the deck name in the database
     languageNav: [
         {
             icon: "javascript",
             title: "javascript",
+            language: "javascript",
             href: "/dashboard/javascript",
+            description: "Closures, async, the event loop and the questions every interview opens with.",
         },
         {
             icon: "react",
             title: "react",
+            language: "react",
             href: "/dashboard/react",
+            description: "Hooks, rendering, state and the patterns teams expect you to know.",
         },
         {
             icon: "html_css",
             title: "html/css",
+            language: "html_css",
             href: "/dashboard/html_css",
+            description: "Semantics, the box model, layout and accessibility basics.",
         },
         {
             icon: "ui_ux",
             title: "ui/ux",
+            language: "ui_ux",
             href: "/dashboard/ui_ux",
+            description: "Design principles and how to talk about user experience.",
         },
         {
             icon: "nodejs",
             title: "nodejs",
+            language: "nodejs",
             href: "/dashboard/nodejs",
+            description: "Modules, streams, the runtime and building APIs on the server.",
         },
     ],
 }

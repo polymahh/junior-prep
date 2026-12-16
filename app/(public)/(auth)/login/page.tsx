@@ -1,7 +1,9 @@
 import LoginForm from "@/components/auth/LoginForm"
 import OAuthButtons from "@/components/auth/OAuthButton"
 import { Icons } from "@/components/icons"
+import { siteConfig } from "@/config/site"
 import { getServerSession } from "next-auth"
+import Link from "next/link"
 import { redirect } from "next/navigation"
 import React from "react"
 
@@ -22,6 +24,12 @@ async function Login() {
                     <p>Connect With GitHub for a better experience colaborating and creating projects </p>
                 </div>
             </div>
+            <Link
+                href={siteConfig.languageNav[0].href}
+                className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+                No account? Keep practicing as a guest
+            </Link>
             {/* <LoginForm /> */}
         </div>
     )

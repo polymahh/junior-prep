@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import { siteConfig } from "@/config/site"
 import { cn } from "@/lib/utils"
-import { Menu } from "lucide-react"
+import { Lock, LogIn, Menu } from "lucide-react"
+import { useSession } from "next-auth/react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useState } from "react"
@@ -14,6 +15,8 @@ import { useState } from "react"
 export function SideBar({ setOpen }: { setOpen?: React.Dispatch<React.SetStateAction<boolean>> }) {
     const pathname = usePathname()
     const router = useRouter()
+    const { status } = useSession()
+    const isGuest = status === "unauthenticated"
     const handleClick = (link: string) => {
         router.push(link)
         if (setOpen) {
@@ -40,6 +43,7 @@ export function SideBar({ setOpen }: { setOpen?: React.Dispatch<React.SetStateAc
                             <div className="flex w-full items-center justify-start gap-4">
                                 <Icon className="h-8 rounded-sm" />
                                 <span className=" capitalize">{link.title}</span>
+                                {isGuest && <Lock className="ml-auto h-3.5 w-3.5 text-muted-foreground" />}
                             </div>
                         </Button>
                     )
@@ -69,7 +73,21 @@ export function SideBar({ setOpen }: { setOpen?: React.Dispatch<React.SetStateAc
                 </div>
 
                 <div className=" flex w-full flex-col grow justify-end">
-                    <LogoutBtn />
+                    {isGuest ? (
+                        <Button
+                            variant="ghost"
+                            size="dashboardbtn"
+                            className="px-2 w-full"
+                            onClick={() => handleClick(`/login?callbackUrl=${encodeURIComponent(pathname)}`)}
+                        >
+                            <div className="flex w-full items-center justify-start gap-4">
+                                <LogIn className="h-8 rounded-sm" />
+                                <span>Sign in</span>
+                            </div>
+                        </Button>
+                    ) : (
+                        <LogoutBtn />
+                    )}
                 </div>
             </div>
         </div>

@@ -5,21 +5,23 @@ import { getToken } from "next-auth/jwt"
 import { NextRequest, NextResponse } from "next/server"
 
 export async function GET(req: NextRequest, { params }: { params: { languageName: string } }) {
+    // Guests can read a deck; their progress lives in the browser instead of the database.
     const token = await getToken({ req })
-    if (!token) return NextResponse.json({ message: "Unauthorised" }, { status: 401 })
 
     try {
         const { languageName } = params
 
         const formattedDate = new Date().toISOString().split("T")[0]
-        const timeSpent = await db.timeSpent.findUnique({
-            where: {
-                createdAt_userId: {
-                    createdAt: new Date(formattedDate),
-                    userId: token?.id as string,
-                },
-            },
-        })
+        const timeSpent = token
+            ? await db.timeSpent.findUnique({
+                  where: {
+                      createdAt_userId: {
+                          createdAt: new Date(formattedDate),
+                          userId: token.id as string,
+                      },
+                  },
+              })
+            : null
 
         const flashcards = await db.language.findUnique({
             where: {
@@ -31,17 +33,19 @@ export async function GET(req: NextRequest, { params }: { params: { languageName
                         id: true,
                         answer: true,
                         question: true,
-                        UserAnswer: {
-                            where: {
-                                userId: token.id as string,
-                            },
-                            select: {
-                                response: true,
-                                easeFactor: true,
-                                interval: true,
-                                lastReviewed: true,
-                            },
-                        },
+                        UserAnswer: token
+                            ? {
+                                  where: {
+                                      userId: token.id as string,
+                                  },
+                                  select: {
+                                      response: true,
+                                      easeFactor: true,
+                                      interval: true,
+                                      lastReviewed: true,
+                                  },
+                              }
+                            : false,
                     },
                 },
             },

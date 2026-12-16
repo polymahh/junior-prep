@@ -1,90 +1,39 @@
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
-import { Flashcard } from "@/types/flashcard"
-import { useIsMutating } from "@tanstack/react-query"
-import { SquareMousePointer } from "lucide-react"
-import React, { useMemo } from "react"
+import { Flashcard, FlashcardResponse } from "@/types/flashcard"
+import React from "react"
 
-const Numbercard = ({ name, number }: { name: string; number: number }) => {
-    return (
-        <TooltipProvider>
-            <Tooltip>
-                <TooltipTrigger asChild>
-                    <div
-                        className={cn(
-                            "h-6 min-w-[26px]  rounded-md flex justify-center items-center text-white cursor-pointer",
-                            name === "again" && "bg-again",
-                            name === "hard" && "bg-hard",
-                            name === "good" && "bg-good",
-                            name === "easy" && "bg-easy",
-                        )}
-                    >
-                        {number}
-                    </div>
-                </TooltipTrigger>
-                <TooltipContent>{name}</TooltipContent>
-            </Tooltip>
-        </TooltipProvider>
-    )
-}
+const buckets: { response: FlashcardResponse; label: string; dot: string; tip: string }[] = [
+    { response: "again", label: "Again", dot: "bg-again", tip: "New, or not recalled last time" },
+    { response: "hard", label: "Hard", dot: "bg-hard", tip: "Recalled with a struggle" },
+    { response: "good", label: "Good", dot: "bg-good", tip: "Recalled with some effort" },
+    { response: "easy", label: "Easy", dot: "bg-easy", tip: "Recalled easily" },
+]
 
-function LanguageInfo({
-    flashcards,
-    activeFlashcard,
-    language,
-}: {
-    flashcards: Flashcard[]
-    activeFlashcard: Flashcard
-    language: string
-}) {
-    const isMutatingPosts = useIsMutating({
-        mutationKey: [`${language}_flashcards`],
+function LanguageInfo({ flashcards }: { flashcards: Flashcard[] }) {
+    // cheap to recount on every render, and it stays right for guests who never hit the server
+    const counts: Record<FlashcardResponse, number> = { again: 0, hard: 0, good: 0, easy: 0 }
+    flashcards.forEach(card => {
+        counts[card.UserAnswer[0]?.response ?? "again"] += 1
     })
 
-    const cardsByResponse = useMemo(() => trackcards(), [isMutatingPosts])
-    function trackcards() {
-        const track = {
-            again: 0,
-            hard: 0,
-            good: 0,
-            easy: 0,
-        }
-        flashcards.map(card => {
-            track[card.UserAnswer[0].response!] += 1
-        })
-
-        return track
-    }
-
     return (
-        <div className="flex justify-between">
-            <div className="flex items-center gap-2 text-sm">
-                {/* <span>All cards:</span> */}
-                {Object.entries(cardsByResponse).map(([key, value]) => (
-                    <Numbercard key={key} number={value} name={key} />
-                ))}
-                <span>current:</span>
-
-                <TooltipProvider>
-                    <Tooltip>
+        <TooltipProvider delayDuration={200}>
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2" aria-label="Cards by last rating">
+                {buckets.map(bucket => (
+                    <Tooltip key={bucket.response}>
                         <TooltipTrigger asChild>
-                            <span
-                                className={cn(
-                                    "h-6 w-6 rounded-md text-white cursor-pointer ",
-                                    activeFlashcard.UserAnswer[0].response === "again" && "bg-again",
-                                    activeFlashcard.UserAnswer[0].response === "hard" && "bg-hard",
-                                    activeFlashcard.UserAnswer[0].response === "good" && "bg-good",
-                                    activeFlashcard.UserAnswer[0].response === "easy" && "bg-easy",
-                                )}
-                            >
-                                <SquareMousePointer className=" p-1" />
+                            <span className="inline-flex cursor-default items-center gap-1.5 rounded-full border bg-secondary/40 px-2.5 py-1 text-xs sm:gap-2 sm:px-3">
+                                <span className={cn("h-2 w-2 rounded-full", bucket.dot)} />
+                                <span className="text-muted-foreground">{bucket.label}</span>
+                                <span className="font-semibold tabular-nums">{counts[bucket.response]}</span>
                             </span>
                         </TooltipTrigger>
-                        <TooltipContent>Current Card</TooltipContent>
+                        <TooltipContent>{bucket.tip}</TooltipContent>
                     </Tooltip>
-                </TooltipProvider>
+                ))}
             </div>
-        </div>
+        </TooltipProvider>
     )
 }
 
