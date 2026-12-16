@@ -34,3 +34,8 @@ yarn-error.log*
 
 .contentlayer
 .env
+# cloudflare
+.dev.vars*
+!.dev.vars.example
+.wrangler
+.open-next

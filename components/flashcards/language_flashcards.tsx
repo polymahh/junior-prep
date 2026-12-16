@@ -1,19 +1,59 @@
 "use client"
 
-import Flashcards from "./flashcards"
+import Flashcards, { RatingResult } from "./flashcards"
 import GuestBanner from "./guest_banner"
+import { queryClient } from "@/components/providers"
+import { toast } from "@/components/ui/use-toast"
 import { flashcardsApi } from "@/lib/api/flashcardsApi"
-import { getGuestProgress } from "@/lib/guestProgress"
+import { getGuestProgress, saveGuestAnswer } from "@/lib/guestProgress"
 import { findIndex } from "@/lib/utils"
+import { userAnswerType } from "@/lib/validators/user_answer"
 import { Flashcard } from "@/types/flashcard"
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery } from "@tanstack/react-query"
 import { Loader2 } from "lucide-react"
 import { useSession } from "next-auth/react"
 import React from "react"
 
+const topicLabels: Record<string, string> = {
+    javascript: "JavaScript",
+    react: "React",
+    html_css: "HTML & CSS",
+    ui_ux: "UI / UX",
+    nodejs: "Node.js",
+}
+
 function LanguageFlashcards({ language }: { language: string }) {
     const { status } = useSession()
     const isGuest = status === "unauthenticated"
+
+    const { mutate } = useMutation({
+        mutationKey: [`${language}_flashcards`],
+        mutationFn: (answer: userAnswerType) => flashcardsApi.sendAnswer(answer),
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ["seven_days_activity"] }),
+        onError: () =>
+            toast({
+                title: "Your answer wasn't saved",
+                description: "Check your connection and reload the page.",
+                variant: "destructive",
+            }),
+    })
+
+    const saveRating = (card: Flashcard, result: RatingResult) => {
+        if (isGuest) {
+            saveGuestAnswer(language, Number(card.id), result)
+            return
+        }
+        mutate({
+            time: localStorage.getItem("timeSpent")?.split(",")[1] || "",
+            answer: {
+                flashcardId: Number(card.id),
+                easeFactor: result.easeFactor,
+                interval: result.interval,
+                response: result.response,
+                languageName: language,
+            },
+        })
+    }
 
     const { data, isLoading, isError, refetch } = useQuery({
         queryKey: [`${language}_flashcards`],
@@ -72,7 +112,13 @@ function LanguageFlashcards({ language }: { language: string }) {
     return (
         <>
             {isGuest && <GuestBanner />}
-            <Flashcards flashcards={data} initialIndex={initialIndex} language={language} isGuest={isGuest} />
+            <Flashcards
+                flashcards={data}
+                initialIndex={initialIndex}
+                label={topicLabels[language] ?? language}
+                onRate={saveRating}
+                isGuest={isGuest}
+            />
         </>
     )
 }

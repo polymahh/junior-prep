@@ -30,14 +30,17 @@ export function SideBar({ setOpen }: { setOpen?: React.Dispatch<React.SetStateAc
             </Link>
             <div className="flex flex-1 flex-col gap-2">
                 {siteConfig.sidebarNav.map(link => {
-                    const Icon = Icons[link.title as keyof typeof Icons]
+                    const Icon = Icons[(("icon" in link && link.icon) || link.title) as keyof typeof Icons]
+                    // nested pages (a deck, a team) keep their section highlighted
+                    const active =
+                        pathname === link.href || (link.href !== "/dashboard" && pathname.startsWith(link.href + "/"))
 
                     return (
                         <Button
                             key={link.title}
                             variant="ghost"
                             size="dashboardbtn"
-                            className={cn(pathname === link.href ? "px-2 bg-accent/80 " : "px-2")}
+                            className={cn(active ? "px-2 bg-accent/80 " : "px-2")}
                             onClick={() => handleClick(link.href)}
                         >
                             <div className="flex w-full items-center justify-start gap-4">

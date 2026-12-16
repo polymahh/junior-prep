@@ -1,7 +1,7 @@
 import { db } from "@/db"
 import { registerSchema } from "@/lib/validators/auth"
 import { provider } from "@prisma/client"
-import { genSalt, hash } from "bcrypt"
+import { genSalt, hash } from "bcryptjs"
 import { NextResponse } from "next/server"
 
 export async function POST(req: Request) {

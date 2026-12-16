@@ -15,8 +15,9 @@ export const siteConfig = {
             href: "/dashboard/teams",
         },
         {
-            title: "courses",
-            href: "/dashboard/courses",
+            title: "custom cards",
+            href: "/dashboard/custom",
+            icon: "custom",
         },
     ],
     links: {

@@ -1,10 +1,12 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
+// Cloudflare D1 (SQLite). At runtime Prisma talks to D1 through the Worker binding
+// (see db/index.ts).
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider = "sqlite"
+  // Ignored at runtime (the D1 adapter is used); the CLI only needs a valid SQLite URL.
+  url      = "file:./dev.db"
 }
 
 generator client {
@@ -52,6 +54,7 @@ model User {
   teams           Team[]
   timeSpent       TimeSpent[]
   userRoles       UserRole[]
+  customDecks     CustomDeck[]
 
   @@index([id])
 }
@@ -62,12 +65,12 @@ model Account {
   type              String
   provider          String
   providerAccountId String
-  refresh_token     String? @db.Text
-  access_token      String? @db.Text
+  refresh_token     String?
+  access_token      String?
   expires_at        Int?
   token_type        String?
   scope             String?
-  id_token          String? @db.Text
+  id_token          String?
   session_state     String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -241,4 +244,36 @@ model VerificationToken {
   expires DateTime
 
   @@unique([email, token])
+}
+
+// Decks of flashcards that a user writes for themselves.
+model CustomDeck {
+  id          String       @id @default(cuid())
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  color       String       @default("violet")
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  cards       CustomCard[]
+
+  @@index([userId])
+}
+
+// Cards belong to one user's deck, so review progress lives on the card itself.
+model CustomCard {
+  id           String        @id @default(cuid())
+  deckId       String
+  deck         CustomDeck    @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  question     String
+  answer       String
+  response     userResponse?
+  easeFactor   Float         @default(1.3)
+  interval     Float         @default(1)
+  lastReviewed DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([deckId])
 }

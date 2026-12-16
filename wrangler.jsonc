@@ -1,0 +1,38 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "junior-prep",
+	"main": ".open-next/worker.js",
+	"compatibility_date": "2026-11-01",
+	"compatibility_flags": [
+		"nodejs_compat",
+		"global_fetch_strictly_public"
+	],
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	"services": [
+		{
+			// Self-reference used by OpenNext; must match "name" above.
+			"binding": "WORKER_SELF_REFERENCE",
+			"service": "junior-prep"
+		}
+	],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "junior-prep",
+			"database_id": "72061c55-67c7-4df6-86fa-9fbe142ab493",
+			"migrations_dir": "migrations"
+		}
+	],
+	// Non-secret settings. Secrets (NEXTAUTH_SECRET, RESEND_API_KEY, GITHUB_ID, GITHUB_SECRET)
+	// are set with `npx wrangler secret put NAME`. For local preview, .dev.vars overrides these.
+	"vars": {
+		"NEXTAUTH_URL": "https://junior-prep.otman-elkantaoui.workers.dev",
+		"EMAIL_FROM": "Junior-Prep <onboarding@resend.dev>"
+	},
+	"observability": {
+		"enabled": true
+	}
+}

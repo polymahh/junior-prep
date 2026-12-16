@@ -1,0 +1,3 @@
+# Copy to .dev.vars for `npm run preview`. Other local values live in .env.development.local.
+NEXTJS_ENV=development
+NEXTAUTH_URL=http://localhost:3000

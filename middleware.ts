@@ -20,5 +20,11 @@ export default withAuth({
 })
 
 export const config = {
-    matcher: ["/dashboard/:path*", "/api/users/:path*", "/api/teams/:path*", "/api/language/:path*"],
+    matcher: [
+        "/dashboard/:path*",
+        "/api/users/:path*",
+        "/api/teams/:path*",
+        "/api/language/:path*",
+        "/api/decks/:path*",
+    ],
 }

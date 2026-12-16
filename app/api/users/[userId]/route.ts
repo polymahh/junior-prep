@@ -2,7 +2,8 @@ import { db } from "@/db"
 import { userSchema } from "@/lib/validators/users"
 import { NextResponse } from "next/server"
 
-export async function GET(req: Request, { params }: { params: { userId: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ userId: string }> }) {
+    const params = await props.params
     console.log("🚀 ~ file: route.ts:8 ~ GET ~ params:", params)
     try {
         const { userId } = params
@@ -39,7 +40,8 @@ export async function GET(req: Request, { params }: { params: { userId: string }
     }
 }
 
-export async function PUT(req: Request, { params }: { params: { userId: string } }) {
+export async function PUT(req: Request, props: { params: Promise<{ userId: string }> }) {
+    const params = await props.params
     try {
         const { userId } = params
 

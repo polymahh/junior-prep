@@ -5,6 +5,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { authApi } from "@/lib/api/authApi"
+import { apiErrorMessage } from "@/lib/api/decksApi"
 import { newPasswordSchema, newPasswordType } from "@/lib/validators/auth"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation } from "@tanstack/react-query"
@@ -24,6 +25,13 @@ function NewPassword() {
         onSuccess: () => {
             toast({ title: "Password changed successfully" })
             router.push(`/login`)
+        },
+        onError: error => {
+            toast({
+                variant: "destructive",
+                title: "Couldn't change your password",
+                description: apiErrorMessage(error),
+            })
         },
     })
 

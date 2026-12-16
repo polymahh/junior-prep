@@ -1,16 +1,10 @@
 "use client"
 
-import { queryClient } from "../providers"
-import { toast } from "../ui/use-toast"
 import HowItWorks from "./how_it_works"
 import LanguageInfo from "./language-info"
 import { Timer } from "./time_tracker"
-import { flashcardsApi } from "@/lib/api/flashcardsApi"
-import { saveGuestAnswer } from "@/lib/guestProgress"
 import { cn, findIndex, shuffleArray } from "@/lib/utils"
-import { userAnswerType } from "@/lib/validators/user_answer"
 import { Flashcard, FlashcardResponse } from "@/types/flashcard"
-import { useMutation } from "@tanstack/react-query"
 import { Check, CheckCheck, CircleAlert, Eye, RotateCcw, X } from "lucide-react"
 import React, { useEffect, useRef, useState } from "react"
 
@@ -56,14 +50,6 @@ const ratings: {
     },
 ]
 
-const topicLabels: Record<string, string> = {
-    javascript: "JavaScript",
-    react: "React",
-    html_css: "HTML & CSS",
-    ui_ux: "UI / UX",
-    nodejs: "Node.js",
-}
-
 function Kbd({ children }: { children: React.ReactNode }) {
     return (
         <kbd className="hidden rounded border bg-background/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline-block">
@@ -72,15 +58,25 @@ function Kbd({ children }: { children: React.ReactNode }) {
     )
 }
 
+export type RatingResult = {
+    response: FlashcardResponse
+    easeFactor: number
+    interval: number
+    lastReviewed: string
+}
+
+// The flip-card player. It works out the next review date; the parent decides where to save it.
 function Flashcards({
     flashcards,
     initialIndex,
-    language,
+    label,
+    onRate,
     isGuest = false,
 }: {
     flashcards: Flashcard[]
     initialIndex: number
-    language: string
+    label: string
+    onRate: (card: Flashcard, result: RatingResult) => void
     isGuest?: boolean
 }) {
     const [activeFlashcard, setActiveFlashcard] = useState<Flashcard>(flashcards[initialIndex])
@@ -88,14 +84,6 @@ function Flashcards({
     // bumps on every answer: remounts the card (no flip-back that would flash the next answer)
     // and re-renders the counters even if the same card comes up again
     const [round, setRound] = useState(0)
-
-    const { mutate } = useMutation({
-        mutationKey: [`${language}_flashcards`],
-        mutationFn: async (answer: userAnswerType) => {
-            const data = await flashcardsApi.sendAnswer(answer)
-            return data
-        },
-    })
 
     const handleResponse = (response: FlashcardResponse) => {
         const currentFlashcard: any = activeFlashcard
@@ -136,47 +124,15 @@ function Flashcards({
         }
         currentFlashcard.UserAnswer[0].response = response
         currentFlashcard.UserAnswer[0].lastReviewed = new Date().toISOString()
-        // let newFlashcards: Flashcard[] = [...flashcards]
-        let newFlashcards: Flashcard[] = flashcards
-        let shuffledFlashcards = shuffleArray(newFlashcards)
-        let nextIndex = findIndex(shuffledFlashcards)
+        const shuffledFlashcards = shuffleArray(flashcards)
+        const nextIndex = findIndex(shuffledFlashcards)
 
-        if (isGuest) {
-            saveGuestAnswer(language, currentFlashcard.id, {
-                response,
-                easeFactor: currentFlashcard.UserAnswer[0].easeFactor,
-                interval: currentFlashcard.UserAnswer[0].interval,
-                lastReviewed: currentFlashcard.UserAnswer[0].lastReviewed,
-            })
-        } else {
-            mutate(
-                {
-                    time: localStorage.getItem("timeSpent")?.split(",")[1] || "",
-                    answer: {
-                        flashcardId: currentFlashcard.id,
-                        easeFactor: currentFlashcard.UserAnswer[0].easeFactor,
-                        interval: currentFlashcard.UserAnswer[0].interval,
-                        response: response,
-                        languageName: language,
-                    },
-                },
-                {
-                    onSuccess: () => {
-                        queryClient.setQueryData([`${language}_flashcards`], () => newFlashcards)
-                        queryClient.invalidateQueries({
-                            queryKey: ["seven_days_activity"],
-                        })
-                    },
-                    onError: () => {
-                        toast({
-                            title: "Something went Wrong!",
-                            description: "Please reload Page!",
-                            variant: "destructive",
-                        })
-                    },
-                },
-            )
-        }
+        onRate(currentFlashcard, {
+            response,
+            easeFactor: currentFlashcard.UserAnswer[0].easeFactor,
+            interval: currentFlashcard.UserAnswer[0].interval,
+            lastReviewed: currentFlashcard.UserAnswer[0].lastReviewed,
+        })
         // card will optimisticly be changed without confirming the server success
         setActiveFlashcard(shuffledFlashcards[nextIndex])
         setRound(n => n + 1)
@@ -235,7 +191,7 @@ function Flashcards({
                     >
                         <div className="flex items-center justify-between gap-2 text-xs">
                             <span className="rounded-full bg-again/20 px-3 py-1 font-medium text-again">Question</span>
-                            <span className="text-muted-foreground">{topicLabels[language] ?? language}</span>
+                            <span className="text-muted-foreground">{label}</span>
                         </div>
                         <p className="my-auto text-xl font-semibold leading-snug sm:text-2xl">
                             {activeFlashcard?.question}
@@ -258,7 +214,7 @@ function Flashcards({
                     >
                         <div className="flex items-center justify-between gap-2 text-xs">
                             <span className="rounded-full bg-easy/20 px-3 py-1 font-medium text-easy">Answer</span>
-                            <span className="text-muted-foreground">{topicLabels[language] ?? language}</span>
+                            <span className="text-muted-foreground">{label}</span>
                         </div>
                         <div className="my-auto flex flex-col gap-4">
                             <p className="text-sm text-muted-foreground">{activeFlashcard?.question}</p>

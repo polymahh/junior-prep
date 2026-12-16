@@ -3,7 +3,6 @@ import Providers from "@/components/providers"
 import { siteConfig } from "@/config/site"
 import { fontMono, fontSans } from "@/lib/fonts"
 import { cn } from "@/lib/utils"
-import { Analytics } from "@vercel/analytics/react"
 import type { Metadata } from "next"
 import { getServerSession } from "next-auth"
 
@@ -51,7 +50,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                     <Providers session={session}>
                         <div className="relative flex min-h-screen flex-col ">{children}</div>
                     </Providers>
-                    <Analytics />
                 </body>
             </html>
         </>

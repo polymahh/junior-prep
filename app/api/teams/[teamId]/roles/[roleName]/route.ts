@@ -3,7 +3,8 @@ import { roleSchema } from "@/lib/validators/roles"
 import { roleName } from "@prisma/client"
 import { NextResponse } from "next/server"
 
-export async function GET(req: Request, { params }: { params: { teamId: string; roleName: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ teamId: string; roleName: string }> }) {
+    const params = await props.params
     try {
         //
         const { teamId, roleName } = params
@@ -31,7 +32,8 @@ export async function GET(req: Request, { params }: { params: { teamId: string; 
     }
 }
 
-export async function PUT(req: Request, { params }: { params: { teamId: string; roleName: string } }) {
+export async function PUT(req: Request, props: { params: Promise<{ teamId: string; roleName: string }> }) {
+    const params = await props.params
     try {
         const { teamId, roleName } = params
         if (!roleName || !teamId) {
@@ -83,7 +85,8 @@ export async function PUT(req: Request, { params }: { params: { teamId: string; 
     }
 }
 
-export async function DELETE(req: Request, { params }: { params: { teamId: string; roleName: string } }) {
+export async function DELETE(req: Request, props: { params: Promise<{ teamId: string; roleName: string }> }) {
+    const params = await props.params
     try {
         const { teamId, roleName } = params
         if (!roleName || !teamId) {

@@ -13,6 +13,11 @@ function Navbar() {
     if (params.id) {
         page = "teams"
     }
+    if (pathname.startsWith("/dashboard/custom")) {
+        page = "custom"
+    }
+    const titles: Record<string, string> = { custom: "Custom cards", html_css: "HTML/CSS", ui_ux: "UI/UX" }
+    const title = titles[page ?? ""] ?? page
     // pages without a matching icon (e.g. new routes) would otherwise crash the navbar
     const Icon = Icons[page as keyof typeof Icons] ?? Icons.dashboard
 
@@ -21,7 +26,7 @@ function Navbar() {
             <MobileSidebar />
 
             <Icon className="h-6 w-6 hidden md:block" />
-            <h1 className="text-lg font-semibold flex-1 capitalize">{page?.split("_").join("/")}</h1>
+            <h1 className="text-lg font-semibold flex-1 capitalize">{title}</h1>
             <div className="ml-auto ">
                 <ProfileDropdown />
             </div>
