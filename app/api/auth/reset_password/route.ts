@@ -1,63 +1,45 @@
 import { db } from "@/db"
-import { extractPayload, generateVerifyToken } from "@/lib/jwt-tokens"
 import { newPasswordEmail } from "@/lib/mailer"
+import { createResetToken, isValidResetToken } from "@/lib/server/passwordReset"
 import { changePasswordSchema, emailSchema } from "@/lib/validators/auth"
-import { genSalt, hash } from "bcrypt"
-import { cookies } from "next/headers"
-import { NextRequest, NextResponse } from "next/server"
+import { hash } from "bcryptjs"
+import { NextResponse } from "next/server"
+import { ZodError } from "zod"
 
+const SENT = { message: "If that email has an account, a reset link is on its way." }
+
+// Request a reset link. The answer is the same whether or not the account exists.
 export async function POST(req: Request) {
-    const body = await req.json()
-    const { email } = emailSchema.parse(body)
-
-    const user = await db.user.findUnique({ where: { email } })
-    if (!user) return NextResponse.json({ message: "Email not found" }, { status: 404 })
-
-    const userPass = user.password?.slice(-6)
-
-    const token = await generateVerifyToken(email, (process.env.JWT_VERIFY_SECRET + userPass!) as string)
-
     try {
-        // send the email
-        await newPasswordEmail(email, token)
-        return NextResponse.json({ message: "Email sent" }, { status: 200 })
+        const { email } = emailSchema.parse(await req.json())
+        const user = await db.user.findUnique({ where: { email }, select: { id: true, email: true, password: true } })
+        if (user) {
+            const token = await createResetToken(user)
+            const sent = await newPasswordEmail(user.email, token)
+            if (!sent)
+                return NextResponse.json({ message: "We couldn't send the email. Try again later." }, { status: 502 })
+        }
+        return NextResponse.json(SENT, { status: 200 })
     } catch (error) {
+        if (error instanceof ZodError) return NextResponse.json({ message: error.issues[0]?.message }, { status: 400 })
+        console.error("reset_password POST", error)
         return NextResponse.json({ message: "Something went wrong!" }, { status: 500 })
     }
 }
 
-export async function PUT(req: NextRequest) {
-    const body = await req.json()
-
-    const { email, token, password } = changePasswordSchema.parse(body)
-
-    if (!email || !token || !password) return NextResponse.json({ message: "Missing params!" }, { status: 400 })
-
-    const user = await db.user.findUnique({ where: { email } })
-    if (!user) return NextResponse.json({ message: "Email not found" }, { status: 404 })
-
-    const userPass = user.password?.slice(-6)
+// Set a new password with a valid link.
+export async function PUT(req: Request) {
     try {
-        const payload = await extractPayload(token, (process.env.JWT_VERIFY_SECRET + userPass!) as string, false)
-        if (!payload) return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
-
-        const salt = await genSalt(10)
-        const hashedPassword = await hash(password, salt)
-
-        await db.user.update({
-            where: { email },
-            data: {
-                password: hashedPassword,
-            },
-        })
-
-        const cookieStore = cookies()
-
-        cookieStore.delete("_acc__token")
-        cookieStore.delete("_ref__token")
-
-        return NextResponse.json({ message: "password chnaged successfully" }, { status: 200 })
+        const { email, token, password } = changePasswordSchema.parse(await req.json())
+        const user = await db.user.findUnique({ where: { email }, select: { id: true, email: true, password: true } })
+        if (!user || !(await isValidResetToken(token, user))) {
+            return NextResponse.json({ message: "This reset link is invalid or has expired." }, { status: 401 })
+        }
+        await db.user.update({ where: { id: user.id }, data: { password: await hash(password, 10) } })
+        return NextResponse.json({ message: "Password changed successfully" }, { status: 200 })
     } catch (error) {
+        if (error instanceof ZodError) return NextResponse.json({ message: error.issues[0]?.message }, { status: 400 })
+        console.error("reset_password PUT", error)
         return NextResponse.json({ message: "Something went wrong!" }, { status: 500 })
     }
 }

@@ -1,5 +1,5 @@
 import ChartCard from "@/components/chartCard"
-import CoursesList from "@/components/coursesList"
+import { DecksWidget } from "@/components/customDecks/decks_widget"
 import ProfileCard from "@/components/profileCard"
 import TeamDashboardList from "@/components/teams/TeamsDashboardList"
 
@@ -14,7 +14,7 @@ const Dashboard = () => {
                     <ChartCard />
                 </div>
                 <div className="lg:row-start-2 row-span-2  lg:col-start-2">
-                    <CoursesList />
+                    <DecksWidget />
                 </div>
                 <div className="lg:row-start-3 lg:col-start-1">
                     <TeamDashboardList />

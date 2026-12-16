@@ -1,9 +1,12 @@
 import { db } from "@/db"
 import { PrismaAdapter } from "@auth/prisma-adapter"
-import { compare } from "bcrypt"
+import { compare } from "bcryptjs"
 import { NextAuthOptions } from "next-auth"
 import CredentialsProvider from "next-auth/providers/credentials"
 import GitHubProvider from "next-auth/providers/github"
+
+// bcrypt hash of a random value nobody knows; compared against when the email has no account.
+const DUMMY_HASH = "$2b$10$RxHc5/FqIvpW/3DP731tA.opAsZ/HqyUevCqT1TF/pNnkFNlspSuS"
 
 export const authOptions: NextAuthOptions = {
     secret: process.env.NEXTAUTH_SECRET,
@@ -34,22 +37,15 @@ export const authOptions: NextAuthOptions = {
                 password: { label: "Password", type: "password" },
             },
             async authorize(credentials) {
-                console.log("🚀 ~ authorize ~ credentials:", credentials)
-                if (!credentials?.email || !credentials?.password) {
-                    throw new Error("Invalid credentials")
-                }
-                const existingUser = await db.user.findUnique({
-                    where: { email: credentials?.email },
-                })
+                const email = credentials?.email?.trim()
+                const password = credentials?.password
+                if (!email || !password) return null
 
-                if (!existingUser || !existingUser?.password) {
-                    throw new Error("Invalid credentials")
-                }
+                const existingUser = await db.user.findUnique({ where: { email } })
+                // Always run one bcrypt comparison so a missing account takes as long as a wrong password.
+                const passwordMatch = await compare(password, existingUser?.password ?? DUMMY_HASH)
+                if (!existingUser?.password || !passwordMatch) return null
 
-                const passwordMatch = compare(existingUser.password, credentials.password)
-                if (!passwordMatch) {
-                    throw new Error("Invalid credentials")
-                }
                 return {
                     id: `${existingUser.id}`,
                     username: existingUser.username,

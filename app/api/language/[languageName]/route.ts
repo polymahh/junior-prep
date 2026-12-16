@@ -1,25 +1,29 @@
 import { db } from "@/db"
+import { recordReview } from "@/lib/server/timeSpent"
 import { userAnswerSchema } from "@/lib/validators/user_answer"
 import { userResponse } from "@prisma/client"
 import { getToken } from "next-auth/jwt"
 import { NextRequest, NextResponse } from "next/server"
 
-export async function GET(req: NextRequest, { params }: { params: { languageName: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ languageName: string }> }) {
+    const params = await props.params
+    // Guests can read a deck; their progress lives in the browser instead of the database.
     const token = await getToken({ req })
-    if (!token) return NextResponse.json({ message: "Unauthorised" }, { status: 401 })
 
     try {
         const { languageName } = params
 
         const formattedDate = new Date().toISOString().split("T")[0]
-        const timeSpent = await db.timeSpent.findUnique({
-            where: {
-                createdAt_userId: {
-                    createdAt: new Date(formattedDate),
-                    userId: token?.id as string,
-                },
-            },
-        })
+        const timeSpent = token
+            ? await db.timeSpent.findUnique({
+                  where: {
+                      createdAt_userId: {
+                          createdAt: new Date(formattedDate),
+                          userId: token.id as string,
+                      },
+                  },
+              })
+            : null
 
         const flashcards = await db.language.findUnique({
             where: {
@@ -31,17 +35,19 @@ export async function GET(req: NextRequest, { params }: { params: { languageName
                         id: true,
                         answer: true,
                         question: true,
-                        UserAnswer: {
-                            where: {
-                                userId: token.id as string,
-                            },
-                            select: {
-                                response: true,
-                                easeFactor: true,
-                                interval: true,
-                                lastReviewed: true,
-                            },
-                        },
+                        UserAnswer: token
+                            ? {
+                                  where: {
+                                      userId: token.id as string,
+                                  },
+                                  select: {
+                                      response: true,
+                                      easeFactor: true,
+                                      interval: true,
+                                      lastReviewed: true,
+                                  },
+                              }
+                            : false,
                     },
                 },
             },
@@ -79,26 +85,7 @@ export async function POST(req: NextRequest) {
             },
         })
 
-        const formattedDate = new Date().toISOString().split("T")[0]
-
-        const timespent = await db.timeSpent.upsert({
-            where: {
-                createdAt_userId: {
-                    createdAt: new Date(formattedDate),
-                    userId: token.id as string,
-                },
-            },
-            update: {
-                time: data?.time,
-                totalCards: { increment: 1 },
-            },
-            create: {
-                time: data?.time,
-                userId: token.id as string,
-                createdAt: new Date(formattedDate),
-                totalCards: 1,
-            },
-        })
+        const timespent = await recordReview(token.id as string, data?.time)
 
         return NextResponse.json({ timespent, answers, message: "answer created" }, { status: 201 })
     } catch (error) {

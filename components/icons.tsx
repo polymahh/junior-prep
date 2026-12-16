@@ -1,5 +1,6 @@
 import {
     BookOpenCheck,
+    Layers,
     Layout,
     LogOut,
     LucideIcon,
@@ -20,6 +21,7 @@ export const Icons = {
     logout: LogOut,
     dashboard: Layout,
     courses: BookOpenCheck,
+    custom: Layers,
     teams: Users,
     create: PlusCircle,
 

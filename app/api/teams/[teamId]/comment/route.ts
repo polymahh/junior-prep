@@ -3,7 +3,8 @@ import { commentSchema } from "@/lib/validators/comment"
 import { getToken } from "next-auth/jwt"
 import { NextRequest, NextResponse } from "next/server"
 
-export async function GET(request: NextRequest, { params }: { params: { teamId: string } }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ teamId: string }> }) {
+    const params = await props.params
     try {
         const { teamId } = params
 
@@ -24,7 +25,8 @@ export async function GET(request: NextRequest, { params }: { params: { teamId: 
     }
 }
 
-export async function POST(req: NextRequest, { params }: { params: { teamId: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ teamId: string }> }) {
+    const params = await props.params
     // const user = req.headers.get("x-user-data") //TODO: ask pipas about this
     //TODO: add a check for banned/restricted users
     const token = await getToken({ req })

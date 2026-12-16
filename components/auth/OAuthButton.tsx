@@ -4,15 +4,20 @@ import { Icons } from "../icons"
 import { Button } from "../ui/button"
 import { toast } from "../ui/use-toast"
 import { signIn, useSession } from "next-auth/react"
+import { useSearchParams } from "next/navigation"
 import { useState } from "react"
 
 const OAuthButtons = () => {
     const [loading, setLoading] = useState(false)
     const session = useSession()
+    const searchParams = useSearchParams()
+    // send people back to the page that asked them to sign in;
+    // next-auth's redirect callback already drops anything off-site
+    const callbackUrl = searchParams.get("callbackUrl") || "/dashboard"
     const handleSubmit = async () => {
         setLoading(true)
         const data = await signIn("github", {
-            callbackUrl: "/dashboard",
+            callbackUrl,
         })
         if (data?.ok && session.status !== "unauthenticated") {
             setLoading(false)

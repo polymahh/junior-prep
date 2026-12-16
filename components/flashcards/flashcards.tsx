@@ -1,51 +1,91 @@
 "use client"
 
-import { queryClient } from "../providers"
-import { Button } from "../ui/button"
-import { toast } from "../ui/use-toast"
+import HowItWorks from "./how_it_works"
 import LanguageInfo from "./language-info"
 import { Timer } from "./time_tracker"
-import { Carousel, CarouselApi, CarouselContent, CarouselItem } from "@/components/ui/carousel"
-import { flashcardsApi } from "@/lib/api/flashcardsApi"
 import { cn, findIndex, shuffleArray } from "@/lib/utils"
-import { userAnswerType } from "@/lib/validators/user_answer"
 import { Flashcard, FlashcardResponse } from "@/types/flashcard"
-import { useMutation } from "@tanstack/react-query"
-import { ArrowRightCircle, Check, CheckCheck, CheckCircle, CircleAlert, HelpCircle, X } from "lucide-react"
-import React, { useEffect, useState } from "react"
+import { Check, CheckCheck, CircleAlert, Eye, RotateCcw, X } from "lucide-react"
+import React, { useEffect, useRef, useState } from "react"
 
+const ratings: {
+    response: FlashcardResponse
+    label: string
+    hint: string
+    icon: typeof X
+    className: string
+    iconClassName: string
+}[] = [
+    {
+        response: "again",
+        label: "Again",
+        hint: "Couldn't recall",
+        icon: X,
+        className: "border-again/50 bg-again/10 hover:bg-again/20",
+        iconClassName: "text-again",
+    },
+    {
+        response: "hard",
+        label: "Hard",
+        hint: "Struggled",
+        icon: CircleAlert,
+        className: "border-hard/60 bg-hard/10 hover:bg-hard/25",
+        iconClassName: "text-hard dark:text-fuchsia-400",
+    },
+    {
+        response: "good",
+        label: "Good",
+        hint: "Some effort",
+        icon: Check,
+        className: "border-good/50 bg-good/10 hover:bg-good/20",
+        iconClassName: "text-good",
+    },
+    {
+        response: "easy",
+        label: "Easy",
+        hint: "Instant",
+        icon: CheckCheck,
+        className: "border-easy/50 bg-easy/10 hover:bg-easy/20",
+        iconClassName: "text-easy",
+    },
+]
+
+function Kbd({ children }: { children: React.ReactNode }) {
+    return (
+        <kbd className="hidden rounded border bg-background/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline-block">
+            {children}
+        </kbd>
+    )
+}
+
+export type RatingResult = {
+    response: FlashcardResponse
+    easeFactor: number
+    interval: number
+    lastReviewed: string
+}
+
+// The flip-card player. It works out the next review date; the parent decides where to save it.
 function Flashcards({
     flashcards,
     initialIndex,
-    language,
+    label,
+    onRate,
+    isGuest = false,
 }: {
     flashcards: Flashcard[]
     initialIndex: number
-    language: string
+    label: string
+    onRate: (card: Flashcard, result: RatingResult) => void
+    isGuest?: boolean
 }) {
     const [activeFlashcard, setActiveFlashcard] = useState<Flashcard>(flashcards[initialIndex])
-    const [api, setApi] = useState<CarouselApi>()
-    const [current, setCurrent] = useState(0)
+    const [revealed, setRevealed] = useState(false)
+    // bumps on every answer: remounts the card (no flip-back that would flash the next answer)
+    // and re-renders the counters even if the same card comes up again
+    const [round, setRound] = useState(0)
 
-    const { mutate } = useMutation({
-        mutationKey: [`${language}_flashcards`],
-        mutationFn: async (answer: userAnswerType) => {
-            const data = await flashcardsApi.sendAnswer(answer)
-            return data
-        },
-    })
-
-    useEffect(() => {
-        if (!api) {
-            return
-        }
-        setCurrent(api.selectedScrollSnap() + 1)
-        api.on("select", () => {
-            setCurrent(api.selectedScrollSnap() + 1)
-        })
-    }, [api])
-
-    const handleResponse = async (response: FlashcardResponse) => {
+    const handleResponse = (response: FlashcardResponse) => {
         const currentFlashcard: any = activeFlashcard
         const now = new Date().getTime()
 
@@ -84,144 +124,147 @@ function Flashcards({
         }
         currentFlashcard.UserAnswer[0].response = response
         currentFlashcard.UserAnswer[0].lastReviewed = new Date().toISOString()
-        // let newFlashcards: Flashcard[] = [...flashcards]
-        let newFlashcards: Flashcard[] = flashcards
-        let shuffledFlashcards = shuffleArray(newFlashcards)
-        let nextIndex = findIndex(shuffledFlashcards)
+        const shuffledFlashcards = shuffleArray(flashcards)
+        const nextIndex = findIndex(shuffledFlashcards)
 
-        mutate(
-            {
-                time: localStorage.getItem("timeSpent")?.split(",")[1] || "",
-                answer: {
-                    flashcardId: currentFlashcard.id,
-                    easeFactor: currentFlashcard.UserAnswer[0].easeFactor,
-                    interval: currentFlashcard.UserAnswer[0].interval,
-                    response: response,
-                    languageName: language,
-                },
-            },
-            {
-                onSuccess: () => {
-                    queryClient.setQueryData([`${language}_flashcards`], () => newFlashcards)
-                    queryClient.invalidateQueries({
-                        queryKey: ["seven_days_activity"],
-                    })
-                },
-                onError: () => {
-                    toast({
-                        title: "Something went Wrong!",
-                        description: "Please reload Page!",
-                        variant: "destructive",
-                    })
-                },
-            },
-        )
+        onRate(currentFlashcard, {
+            response,
+            easeFactor: currentFlashcard.UserAnswer[0].easeFactor,
+            interval: currentFlashcard.UserAnswer[0].interval,
+            lastReviewed: currentFlashcard.UserAnswer[0].lastReviewed,
+        })
         // card will optimisticly be changed without confirming the server success
         setActiveFlashcard(shuffledFlashcards[nextIndex])
-        api?.scrollPrev()
+        setRound(n => n + 1)
+        setRevealed(false)
     }
 
+    // keyboard: Space/Enter flips the card, 1-4 rate it once the answer is showing
+    const keyHandler = useRef<(_e: KeyboardEvent) => void>()
+    keyHandler.current = (e: KeyboardEvent) => {
+        const target = e.target as HTMLElement
+        if (target.closest("input, textarea, [contenteditable=true]") || e.metaKey || e.ctrlKey || e.altKey) return
+        if (e.key === " " || e.key === "Enter") {
+            if (target.closest("button, a")) return
+            e.preventDefault()
+            setRevealed(r => !r)
+        } else if (revealed && ["1", "2", "3", "4"].includes(e.key)) {
+            handleResponse(ratings[Number(e.key) - 1].response)
+        }
+    }
+    useEffect(() => {
+        const listener = (e: KeyboardEvent) => keyHandler.current?.(e)
+        window.addEventListener("keydown", listener)
+        return () => window.removeEventListener("keydown", listener)
+    }, [])
+
+    const face = "[grid-area:1/1] [backface-visibility:hidden] flex flex-col gap-6 rounded-2xl border p-6 sm:p-10"
+
     return (
-        <div className="grow relative z-10 rounded-xl pt-8  group flex flex-col  justify-start items-center  ">
-            <div className="relative flex flex-col justify-between mx-auto border rounded-xl h-full max-h-[600px] w-full max-w-[800px] py-4 px-2 xs:px-4 lg:px-12 gap-6 overflow-hidden">
-                <div className="text-sm text-muted-foreground top-4 right-4 flex flex-col-reverse items-start justify-between sm:flex-row sm:items-center gap-1  w-full ">
-                    <div>
-                        <LanguageInfo flashcards={flashcards} activeFlashcard={activeFlashcard} language={language} />
-                    </div>
-                    <Timer />
+        <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <LanguageInfo flashcards={flashcards} />
+                <div className="ml-auto flex items-center gap-4">
+                    <Timer isGuest={isGuest} />
+                    <HowItWorks />
                 </div>
+            </div>
 
-                <Carousel className="flex h-full" setApi={setApi} opts={{ align: "end" }}>
-                    <CarouselContent className="h-full">
-                        <CarouselItem className="h-full flex basis-[95%] gap-4 ">
-                            <div className="rounded-3xl bg-secondary border w-full h-full flex justify-center items-center">
-                                <div className="w-full max-w-[80%]">
-                                    <h2 className="text-sm text-muted-foreground pb-4">Question:</h2>
-                                    <p>{activeFlashcard?.question}</p>
-                                </div>
-                            </div>
-                            <div
-                                className="hidden sm:flex items-center text-border cursor-pointer hover:text-muted-foreground m-auto "
-                                onClick={() => (current === 1 ? api?.scrollNext() : api?.scrollPrev())}
-                            >
-                                <ArrowRightCircle
-                                    className={cn("h-8 w-8 my-auto ", current === 2 ? "rotate-180" : "")}
-                                />
-                            </div>
-                        </CarouselItem>
-
-                        <CarouselItem className=" h-full basis-[90%]">
-                            <div className="rounded-3xl bg-secondary border h-full flex grow justify-center items-center">
-                                <div className="w-full max-w-[80%]">
-                                    <h2 className="text-sm text-muted-foreground  pb-4">Answer:</h2>
-                                    <p>{activeFlashcard?.answer}</p>
-                                </div>
-                            </div>
-                        </CarouselItem>
-                    </CarouselContent>
-                </Carousel>
-
-                <div className="flex gap-4 p-4 bg-secondary max-w-[300px] rounded-2xl mx-auto">
+            <div key={round} className="animate-in fade-in slide-in-from-right-4 duration-300 [perspective:2000px]">
+                <div
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={revealed}
+                    aria-label={revealed ? "Show the question" : "Reveal the answer"}
+                    onClick={() => setRevealed(r => !r)}
+                    className={cn(
+                        "group grid cursor-pointer rounded-2xl outline-none transition-transform duration-500 [transform-style:preserve-3d] focus-visible:ring-2 focus-visible:ring-ring",
+                        revealed && "[transform:rotateY(180deg)]",
+                    )}
+                >
+                    {/* front: question */}
                     <div
                         className={cn(
-                            "rounded-xl   grow flex gap-2 p-2 px-4 flex-1 cursor-pointer",
-                            current === 1 ? "border border-again bg-background" : "",
+                            face,
+                            "min-h-[300px] bg-secondary/60 sm:min-h-[360px] group-hover:border-foreground/20",
                         )}
-                        onClick={() => api?.scrollPrev()}
                     >
-                        <HelpCircle className="text-again" />
-                        <span>question</span>
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="rounded-full bg-again/20 px-3 py-1 font-medium text-again">Question</span>
+                            <span className="text-muted-foreground">{label}</span>
+                        </div>
+                        <p className="my-auto text-xl font-semibold leading-snug sm:text-2xl">
+                            {activeFlashcard?.question}
+                        </p>
+                        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <Eye className="h-4 w-4" />
+                            <span>
+                                Think of your answer, then tap the card
+                                <span className="hidden sm:inline"> or press Space</span> to reveal it
+                            </span>
+                        </p>
                     </div>
 
+                    {/* back: answer */}
                     <div
                         className={cn(
-                            "rounded-xl   grow flex gap-2 p-2 px-4 flex-1 cursor-pointer",
-                            current === 2 ? "border border-easy bg-background" : "",
+                            face,
+                            "bg-secondary [transform:rotateY(180deg)] group-hover:border-foreground/20",
                         )}
-                        onClick={() => api?.scrollNext()}
                     >
-                        <CheckCircle className="text-easy" />
-                        <span>answer</span>
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="rounded-full bg-easy/20 px-3 py-1 font-medium text-easy">Answer</span>
+                            <span className="text-muted-foreground">{label}</span>
+                        </div>
+                        <div className="my-auto flex flex-col gap-4">
+                            <p className="text-sm text-muted-foreground">{activeFlashcard?.question}</p>
+                            <p className="text-lg leading-relaxed sm:text-xl">{activeFlashcard?.answer}</p>
+                        </div>
+                        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <RotateCcw className="h-4 w-4" />
+                            Tap the card to see the question again
+                        </p>
                     </div>
                 </div>
             </div>
 
-            <div className="flex flex-wrap justify-center gap-4 min-h-[40px] mt-4">
-                {current === 2 && (
-                    <>
-                        <Button
-                            variant="outline"
-                            className="border-again rounded-xl"
-                            onClick={() => handleResponse("again")}
-                        >
-                            <X className="mr-2 text-again" />
-                            again
-                        </Button>
-                        <Button
-                            variant="outline"
-                            className="border-hard rounded-xl"
-                            onClick={() => handleResponse("hard")}
-                        >
-                            <CircleAlert className="mr-2 text-hard" />
-                            hard
-                        </Button>
-                        <Button
-                            variant="outline"
-                            className="border-good rounded-xl"
-                            onClick={() => handleResponse("good")}
-                        >
-                            <Check className="mr-2 text-good" />
-                            good
-                        </Button>
-                        <Button
-                            variant="outline"
-                            className="border-easy rounded-xl"
-                            onClick={() => handleResponse("easy")}
-                        >
-                            <CheckCheck className="mr-2 text-easy" />
-                            easy
-                        </Button>
-                    </>
+            <div className="min-h-[68px]">
+                {revealed ? (
+                    <div className="grid grid-cols-2 gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200 sm:grid-cols-4">
+                        <p className="col-span-full text-center text-sm text-muted-foreground">
+                            How well did you remember it?
+                        </p>
+                        {ratings.map((rating, i) => (
+                            <button
+                                key={rating.response}
+                                type="button"
+                                onClick={() => handleResponse(rating.response)}
+                                className={cn(
+                                    "flex items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                    rating.className,
+                                )}
+                            >
+                                <rating.icon className={cn("h-5 w-5 shrink-0", rating.iconClassName)} />
+                                <span className="flex flex-col">
+                                    <span className="font-semibold leading-tight">{rating.label}</span>
+                                    <span className="text-xs text-muted-foreground">{rating.hint}</span>
+                                </span>
+                                <span className="ml-auto">
+                                    <Kbd>{i + 1}</Kbd>
+                                </span>
+                            </button>
+                        ))}
+                    </div>
+                ) : (
+                    <button
+                        type="button"
+                        onClick={() => setRevealed(true)}
+                        className="group/show flex w-full items-center justify-center gap-3 rounded-xl border border-easy/50 bg-easy/10 p-4 font-semibold transition-colors hover:bg-easy/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                        <Eye className="h-5 w-5 text-easy" />
+                        Show answer
+                        <Kbd>Space</Kbd>
+                    </button>
                 )}
             </div>
         </div>

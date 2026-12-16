@@ -3,7 +3,8 @@ import { commentSchema } from "@/lib/validators/comment"
 import { getToken } from "next-auth/jwt"
 import { NextRequest, NextResponse } from "next/server"
 
-export async function PUT(req: NextRequest, { params }: { params: { teamId: string; commentId: string } }) {
+export async function PUT(req: NextRequest, props: { params: Promise<{ teamId: string; commentId: string }> }) {
+    const params = await props.params
     const token = await getToken({ req })
     if (!token) return NextResponse.json({ message: "Unauthorised" }, { status: 401 })
     const { teamId, commentId } = params
@@ -43,7 +44,8 @@ export async function PUT(req: NextRequest, { params }: { params: { teamId: stri
     }
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: { teamId: string; commentId: string } }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ teamId: string; commentId: string }> }) {
+    const params = await props.params
     const token = await getToken({ req })
     if (!token) return NextResponse.json({ message: "Unauthorised" }, { status: 401 })
     const { teamId, commentId } = params

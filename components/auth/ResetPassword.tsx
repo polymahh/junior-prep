@@ -5,6 +5,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { authApi } from "@/lib/api/authApi"
+import { apiErrorMessage } from "@/lib/api/decksApi"
 import { emailSchema } from "@/lib/validators/auth"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation } from "@tanstack/react-query"
@@ -30,14 +31,17 @@ function ResetPassword() {
 
     const { mutate, isPending } = useMutation({
         mutationFn: async (email: string) => {
-            console.log("this mutation is running")
             await authApi.password_token(email)
         },
         onSuccess: () => {
             toast({
-                title: "Email sent successfully",
-                description: "change password with the link sent to your email",
+                title: "Check your inbox",
+                description:
+                    "If that email has an account, we sent a link to choose a new password. It works for 30 minutes.",
             })
+        },
+        onError: error => {
+            toast({ variant: "destructive", title: "Couldn't send the email", description: apiErrorMessage(error) })
         },
     })
 
